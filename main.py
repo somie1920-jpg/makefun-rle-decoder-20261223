@@ -70,24 +70,52 @@ def process_file(input_path, output_path):
         destination.write(decoded)
 
 
+def _input_files(input_dir):
+    """Return sorted .in file paths in input_dir, or [] if absent/empty."""
+    try:
+        with os.scandir(input_dir) as entries:
+            paths = [
+                entry.path
+                for entry in entries
+                if entry.name.endswith(".in") and entry.is_file()
+            ]
+    except (FileNotFoundError, NotADirectoryError, PermissionError):
+        return []
+    paths.sort()
+    return paths
+
+
 def main(argv):
-    # Production contract: read /input/<id>.in and write /output/<id>.out.
-    # Optional directory arguments exist only so the same code can be tested
-    # against simulated input/output directories.
+    # Dual contract:
+    # 1. File mode: if the input directory exists and contains .in files,
+    #    process each /input/<id>.in -> /output/<id>.out (no stdout output).
+    #    Optional argv[1]/argv[2] override the directories, for testing
+    #    against simulated input/output directories.
+    # 2. Stdin mode: otherwise (no-arg run with /input absent or empty),
+    #    read stdin bytes, decode, and write stdout with no trailing newline.
+    #    Example: a3b2c1 -> aaabbc
     input_dir = argv[1] if len(argv) > 1 else "/input"
     output_dir = argv[2] if len(argv) > 2 else "/output"
 
-    os.makedirs(output_dir, exist_ok=True)
-    with os.scandir(input_dir) as entries:
-        for entry in entries:
-            name = entry.name
-            if not name.endswith(".in") or not entry.is_file():
-                continue
+    input_files = _input_files(input_dir)
+    if input_files:
+        os.makedirs(output_dir, exist_ok=True)
+        for input_path in input_files:
+            name = os.path.basename(input_path)
             case_id = name[:-3]
             process_file(
-                entry.path,
+                input_path,
                 os.path.join(output_dir, case_id + ".out"),
             )
+        return
+
+    # Strip only trailing CR/LF: encoded data is [a-z0-9], so a final
+    # newline from the harness/terminal is framing, not payload. This
+    # also keeps the large-input fast paths' length math exact.
+    data = sys.stdin.buffer.read().rstrip(b"\r\n")
+    if data:
+        sys.stdout.buffer.write(decode_rle(data))
+        sys.stdout.buffer.flush()
 
 
 if __name__ == "__main__":
