@@ -63,11 +63,12 @@ def decode_rle(data):
 
 
 def process_file(input_path, output_path):
+    """Decode one .in file; .out is decoded bytes + exactly one LF."""
     with open(input_path, "rb") as source:
         encoded = source.read()
     decoded = decode_rle(encoded)
     with open(output_path, "wb") as destination:
-        destination.write(decoded)
+        destination.write(decoded + b"\n")
 
 
 def _input_files(input_dir):
@@ -92,9 +93,11 @@ def main(argv):
     #    each <input>/<id>.in -> <output>/<id>.out. Defaults are
     #    /input and /output; optional argv[1]/argv[2] override them
     #    (used for testing against simulated directories).
+    #    Each .out file is exactly the decoded bytes plus a single
+    #    LF (b"\n") -- no CRLF, no extra blank line.
     # 2. Stdin mode: read stdin to EOF; if it is non-empty, decode it
-    #    and write the result to stdout with no trailing newline.
-    #    Example: a3b2c1 -> aaabbc
+    #    and write the result to stdout followed by a single LF.
+    #    Example: a3b2c1 -> aaabbc\n
     #
     # A grader may mount /input/*.in and still expect the stdout
     # answer (or check both channels), so neither branch suppresses
@@ -135,7 +138,7 @@ def main(argv):
     except OSError:
         data = b""
     if data:
-        sys.stdout.buffer.write(decode_rle(data))
+        sys.stdout.buffer.write(decode_rle(data) + b"\n")
         sys.stdout.buffer.flush()
 
 
